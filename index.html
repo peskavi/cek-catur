@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Detektor Engine Catur (Multi-Match)</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --yellow: #eab308;
+      --orange: #f97316;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 14px 12px 40px;
+    }
+    .container { max-width: 820px; margin: 0 auto; }
+    h1 { margin: 0 0 4px; font-size: 1.35rem; }
+    .subtitle { color: var(--muted); margin: 0 0 14px; font-size: 0.88rem; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .tab-btn {
+      background: #0b1220;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: rgba(56, 189, 248, 0.16);
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+    label {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 5px;
+      font-weight: 600;
+    }
+    input, select, textarea {
+      width: 100%;
+      background: #0b1220;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 16px;
+      margin-bottom: 12px;
+    }
+    textarea {
+      min-height: 130px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.82rem;
+      resize: vertical;
+    }
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    button.action {
+      flex: 1;
+      min-width: 130px;
+      border: none;
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-primary { background: var(--accent); color: #082f49; }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-danger { background: var(--red); color: #fff; display: none; }
+    .btn-ghost {
+      background: #0b1220;
+      color: var(--text);
+      border: 1px solid var(--border) !important;
+    }
+    .progress-wrap { margin-top: 12px; display: none; }
+    .progress-bar {
+      height: 10px;
+      background: #0b1220;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.2s ease;
+    }
+    .progress-text {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+    .error {
+      color: var(--red);
+      font-size: 0.88rem;
+      margin-top: 8px;
+      display: none;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+    .badge-low { background: rgba(34,197,94,0.18); color: var(--green); }
+    .badge-med { background: rgba(234,179,8,0.18); color: var(--yellow); }
+    .badge-high { background: rgba(249,115,22,0.18); color: var(--orange); }
+    .badge-crit { background: rgba(239,68,68,0.18); color: var(--red); }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .stat-box {
+      background: #0b1220;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+    }
+    .stat-label { font-size: 0.75rem; color: var(--muted); }
+    .stat-val { font-size: 1.15rem; font-weight: 700; margin-top: 2px; }
+    .game-item {
+      background: #0b1220;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      font-size: 0.85rem;
+    }
+    .game-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .note {
+      font-size: 0.8rem;
+      color: var(--muted);
+      background: rgba(56,189,248,0.08);
+      border-left: 3px solid var(--accent);
+      padding: 9px 11px;
+      border-radius: 6px;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Detektor Engine Catur</h1>
+    <p class="subtitle">Analisis 1 atau banyak match sekaligus pakai Stockfish di HP.</p>
+
+    <div class="card">
+      <div class="tabs">
+        <button type="button" class="tab-btn active" id="tabLichess">Username Lichess</button>
+        <button type="button" class="tab-btn" id="tabPgn">Tempel Multi-PGN</button>
+      </div>
+
+      <div id="panelLichess">
+        <label for="lichessUser">Username Lichess yang dicek:</label>
+        <input id="lichessUser" type="text" placeholder="contoh: DrNykterstein" />
+        <label for="matchCount">Jumlah match terakhir:</label>
+        <select id="matchCount">
+          <option value="5">5 match terakhir (cepat di HP)</option>
+          <option value="10" selected>10 match terakhir (disarankan)</option>
+          <option value="15">15 match terakhir (lebih akurat)</option>
+        </select>
+      </div>
+
+      <div id="panelPgn" style="display:none;">
+        <label for="targetPlayer">Nama pemain yang dicek (opsional, samakan dgn PGN):</label>
+        <input id="targetPlayer" type="text" placeholder="Kosongkan jika ingin cek Putih & Hitam" />
+        <label for="pgnInput">Tempel 1 atau banyak PGN (Chess.com / Lichess):</label>
+        <textarea id="pgnInput" placeholder="[Event &quot;...&quot;]&#10;1. e4 e5 ..."></textarea>
+        <button type="button" class="action btn-ghost" id="sampleBtn" style="margin-bottom:12px;">Muat Contoh PGN</button>
+      </div>
+
+      <div class="row-2">
+        <div>
+          <label for="depthSelect">Kedalaman (Depth):</label>
+          <select id="depthSelect">
+            <option value="8">Depth 8 (Ngebut di HP)</option>
+            <option value="10" selected>Depth 10 (Seimbang)</option>
+            <option value="12">Depth 12 (Lebih akurat)</option>
+          </select>
+        </div>
+        <div>
+          <label for="skipOpening">Abaikan langkah awal:</label>
+          <select id="skipOpening">
+            <option value="10" selected>Mulai langkah ke-6</option>
+            <option value="14">Mulai langkah ke-8</option>
+            <option value="0">Semua langkah</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button type="button" class="action btn-primary" id="analyzeBtn">Mulai Analisis</button>
+        <button type="button" class="action btn-danger" id="stopBtn">Stop & Lihat Hasil</button>
+      </div>
+
+      <div id="errorBox" class="error"></div>
+
+      <div id="progressWrap" class="progress-wrap">
+        <div class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
+        <div id="progressText" class="progress-text">Menyiapkan...</div>
+      </div>
+    </div>
+
+    <div id="resultsArea" style="display:none;">
+      <div class="card" id="summaryCard"></div>
+      <div class="card">
+        <h3 style="margin:0 0 10px; font-size:1.05rem;">Rincian Per Match</h3>
+        <div id="gamesList"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm';
+
+    const STOCKFISH_URL = 'https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js';
+
+    let mode = 'lichess';
+    let stopRequested = false;
+    let activeWorker = null;
+
+    const tabLichess = document.getElementById('tabLichess');
+    const tabPgn = document.getElementById('tabPgn');
+    const panelLichess = document.getElementById('panelLichess');
+    const panelPgn = document.getElementById('panelPgn');
+    const lichessUser = document.getElementById('lichessUser');
+    const matchCount = document.getElementById('matchCount');
+    const targetPlayer = document.getElementById('targetPlayer');
+    const pgnInput = document.getElementById('pgnInput');
+    const sampleBtn = document.getElementById('sampleBtn');
+    const depthSelect = document.getElementById('depthSelect');
+    const skipOpening = document.getElementById('skipOpening');
+    const analyzeBtn = document.getElementById('analyzeBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const errorBox = document.getElementById('errorBox');
+    const progressWrap = document.getElementById('progressWrap');
+    const progressFill = document.getElementById('progressFill');
+    const progressText = document.getElementById('progressText');
+    const resultsArea = document.getElementById('resultsArea');
+    const summaryCard = document.getElementById('summaryCard');
+    const gamesList = document.getElementById('gamesList');
+
+    const SAMPLE_PGN = `[Event "Contoh Game"]
+[White "Player_A"]
+[Black "Player_B"]
+
+1. e4 {[%clk 0:09:58]} 1... e5 {[%clk 0:09:57]} 2. Nf3 {[%clk 0:09:55]} 2... Nc6 {[%clk 0:09:54]} 3. Bb5 {[%clk 0:09:52]} 3... a6 {[%clk 0:09:50]} 4. Ba4 {[%clk 0:09:49]} 4... Nf6 {[%clk 0:09:47]} 5. O-O {[%clk 0:09:46]} 5... Be7 {[%clk 0:09:44]} 6. Re1 {[%clk 0:09:42]} 6... b5 {[%clk 0:09:38]} 7. Bb3 {[%clk 0:09:39]} 7... d6 {[%clk 0:09:32]} 8. c3 {[%clk 0:09:35]} 8... O-O {[%clk 0:09:27]} 9. h3 {[%clk 0:09:30]} 9... Na5 {[%clk 0:09:15]} 10. Bc2 {[%clk 0:09:25]} 10... c5 {[%clk 0:09:05]} 11. d4 {[%clk 0:09:20]} 11... Qc7 {[%clk 0:08:52]} 12. Nbd2 {[%clk 0:09:12]} 12... cxd4 {[%clk 0:08:30]} 13. cxd4 {[%clk 0:09:08]} 13... Nc6 {[%clk 0:08:12]} 14. Nb3 {[%clk 0:08:58]} 14... a5 {[%clk 0:07:50]}`;
+
+    tabLichess.onclick = () => {
+      mode = 'lichess';
+      tabLichess.classList.add('active');
+      tabPgn.classList.remove('active');
+      panelLichess.style.display = 'block';
+      panelPgn.style.display = 'none';
+    };
+
+    tabPgn.onclick = () => {
+      mode = 'pgn';
+      tabPgn.classList.add('active');
+      tabLichess.classList.remove('active');
+      panelPgn.style.display = 'block';
+      panelLichess.style.display = 'none';
+    };
+
+    sampleBtn.onclick = () => { pgnInput.value = SAMPLE_PGN; };
+    stopBtn.onclick = () => {
+      stopRequested = true;
+      progressText.textContent = 'Menghentikan setelah langkah ini selesai...';
+    };
+
+    function esc(str) {
+      return String(str).replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function showError(msg) {
+      errorBox.textContent = msg;
+      errorBox.style.display = 'block';
+    }
+
+    function clearError() {
+      errorBox.style.display = 'none';
+    }
+
+    function splitPgns(raw) {
+      const normalized = raw.replace(/\r\n/g, '\n').trim();
+      if (!normalized) return [];
+      const parts = normalized.split(/(?=^\[Event\s)/gm).map(s => s.trim()).filter(Boolean);
+      return parts.length ? parts : [normalized];
+    }
+
+    function scoreToCp(type, val) {
+      if (type === 'cp') return Math.max(-1000, Math.min(1000, val));
+      if (type === 'mate') return val >= 0 ? 1000 : -1000;
+      return 0;
+    }
+
+    function cpToWinPct(cp) {
+      return 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * cp)) - 1);
+    }
+
+    function calcAccuracy(winBefore, winAfter) {
+      const loss = Math.max(0, winBefore - winAfter);
+      const acc = 103.1668 * Math.exp(-0.04354 * loss) - 3.1669;
+      return Math.max(0, Math.min(100, acc));
+    }
+
+    async function createEngine() {
+      const res = await fetch(STOCKFISH_URL);
+      if (!res.ok) throw new Error('Gagal mengunduh Stockfish. Cek koneksi internet.');
+      const code = await res.text();
+      const blob = new Blob([code], { type: 'application/javascript' });
+      const worker = new Worker(URL.createObjectURL(blob));
+
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('Stockfish timeout.')), 15000);
+        worker.onmessage = (e) => {
+          if (String(e.data).includes('uciok')) {
+            clearTimeout(timer);
+            resolve();
+          }
+        };
+        worker.onerror = (err) => {
+          clearTimeout(timer);
+          reject(new Error('Error worker: ' + err.message));
+        };
+        worker.postMessage('uci');
+      });
+
+      worker.postMessage('setoption name MultiPV value 3');
+      worker.postMessage('isready');
+      return worker;
+    }
+
+    function analyzeFen(worker, fen, depth) {
+      return new Promise((resolve) => {
+        const pvMap = {};
+        let highestDepth = 0;
+
+        worker.onmessage = (e) => {
+          const line = String(e.data);
+          if (line.startsWith('info ') && line.includes(' pv ') && line.includes(' score ')) {
+            if (line.includes('upperbound') || line.includes('lowerbound')) return;
+            const dMatch = line.match(/\bdepth\s+(\d+)/);
+            const pvMatch = line.match(/\bmultipv\s+(\d+)/);
+            const sMatch = line.match(/\bscore\s+(cp|mate)\s+(-?\d+)/);
+            const moveMatch = line.match(/\bpv\s+([a-h][1-8][a-h][1-8][qrbn]?)/);
+
+            if (dMatch && sMatch && moveMatch) {
+              const d = Number(dMatch[1]);
+              const pvIdx = pvMatch ? Number(pvMatch[1]) : 1;
+              const cp = scoreToCp(sMatch[1], Number(sMatch[2]));
+              if (d >= highestDepth) {
+                if (d > highestDepth) highestDepth = d;
+                pvMap[pvIdx] = { cp, move: moveMatch[1] };
+              }
+            }
+          } else if (line.startsWith('bestmove')) {
+            const bm = line.split(/\s+/)[1];
+            const bestCp = pvMap[1] ? pvMap[1].cp : 0;
+            const topMoves = [1, 2, 3].map(k => pvMap[k]?.move).filter(Boolean);
+            if (!topMoves.length && bm && bm !== '(none)') topMoves.push(bm);
+            resolve({ bestCp, topMoves });
+          }
+        };
+
+        worker.postMessage('position fen ' + fen);
+        worker.postMessage('go depth ' + depth);
+      });
+    }
+
+    function getVerdict(totalPostMoves, acpl, top1Pct, accPct, matchAnalyzed) {
+      if (totalPostMoves < 30) {
+        return {
+          label: `Sampel Terlalu Sedikit (${totalPostMoves} langkah)`,
+          cls: 'badge-med',
+          detail: 'Disarankan minimal 150–250 langkah pasca-pembukaan (~10+ match) agar akurat.'
+        };
+      }
+
+      let risk = 0;
+      if (acpl <= 12) risk += 42;
+      else if (acpl <= 20) risk += 28;
+      else if (acpl <= 30) risk += 12;
+
+      if (top1Pct >= 72) risk += 40;
+      else if (top1Pct >= 60) risk += 25;
+      else if (top1Pct >= 50) risk += 10;
+
+      if (accPct >= 95) risk += 18;
+      else if (accPct >= 91) risk += 8;
+
+      if (matchAnalyzed >= 5 && risk >= 75) {
+        return { label: `Sangat Mencurigakan (${risk}%)`, cls: 'badge-crit', detail: 'Konsistensi sangat mirip mesin di banyak langkah.' };
+      }
+      if (risk >= 55) {
+        return { label: `Indikasi Tinggi (${risk}%)`, cls: 'badge-high', detail: 'Akurasi & kecocokan engine jauh di atas rata-rata manusia.' };
+      }
+      if (risk >= 30) {
+        return { label: `Indikasi Sedang (${risk}%)`, cls: 'badge-med', detail: 'Perlu cek lebih banyak match & bandingkan dengan rating pemain.' };
+      }
+      return { label: `Wajar / Manusiawi (${risk}%)`, cls: 'badge-low', detail: 'Pola kesalahan masih dalam batas wajar pemain manusia.' };
+    }
+
+    function summarizeMoves(arr) {
+      if (!arr.length) return null;
+      const avg = fn => arr.reduce((a, b) => a + fn(b), 0) / arr.length;
+      return {
+        count: arr.length,
+        acpl: avg(r => r.cpLoss),
+        acc: avg(r => r.accuracy),
+        top1: avg(r => r.rank === 1 ? 100 : 0),
+        top3: avg(r => r.rank <= 3 ? 100 : 0)
+      };
+    }
+
+    function renderResults(gameResults, targetName) {
+      if (!gameResults.length) return;
+
+      const allTargetMoves = [];
+      for (const g of gameResults) {
+        allTargetMoves.push(...g.targetMoves);
+      }
+
+      const agg = summarizeMoves(allTargetMoves);
+      if (agg) {
+        const v = getVerdict(agg.count, agg.acpl, agg.top1, agg.acc, gameResults.length);
+        summaryCard.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap;">
+            <div>
+              <div style="font-size:0.8rem; color:var(--muted);">Ringkasan Agregat (${gameResults.length} Match)</div>
+              <div style="font-size:1.2rem; font-weight:700;">${esc(targetName || 'Semua Pemain')}</div>
+            </div>
+            <span class="badge ${v.cls}">${v.label}</span>
+          </div>
+          <div class="stats-grid">
+            <div class="stat-box">
+              <div class="stat-label">Rata-rata Akurasi</div>
+              <div class="stat-val">${agg.acc.toFixed(1)}%</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Rata-rata ACPL</div>
+              <div class="stat-val">${agg.acpl.toFixed(1)}</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Engine Top-1 Match</div>
+              <div class="stat-val">${agg.top1.toFixed(1)}%</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Total Langkah Dianalisis</div>
+              <div class="stat-val">${agg.count}</div>
+            </div>
+          </div>
+          <div class="note">${esc(v.detail)}</div>
+        `;
+      }
+
+      gamesList.innerHTML = gameResults.map((g, idx) => {
+        const s = summarizeMoves(g.targetMoves);
+        const badge = s
+          ? (s.acpl <= 15 && s.top1 >= 65 ? '<span class="badge badge-high">Tinggi</span>' : '<span class="badge badge-low">Normal</span>')
+          : '<span class="badge badge-med">Terlalu Pendek</span>';
+
+        return `
+          <div class="game-item">
+            <div class="game-top">
+              <strong>#${idx + 1}: ${esc(g.white)} vs ${esc(g.black)}</strong>
+              ${badge}
+            </div>
+            <div style="color:var(--muted); font-size:0.8rem;">
+              ${s ? `Akurasi: <b>${s.acc.toFixed(1)}%</b> · ACPL: <b>${s.acpl.toFixed(1)}</b> · Top-1: <b>${s.top1.toFixed(0)}%</b> (${s.count} langkah)` : 'Tidak cukup langkah pasca-pembukaan'}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      resultsArea.style.display = 'block';
+    }
+
+    analyzeBtn.onclick = async () => {
+      clearError();
+      stopRequested = false;
+
+      let pgnTexts = [];
+      let focusName = '';
+
+      analyzeBtn.disabled = true;
+      resultsArea.style.display = 'none';
+      progressWrap.style.display = 'block';
+      progressFill.style.width = '0%';
+
+      try {
+        if (mode === 'lichess') {
+          const user = lichessUser.value.trim();
+          if (!user) throw new Error('Masukkan username Lichess terlebih dahulu.');
+          focusName = user;
+          progressText.textContent = `Mengambil ${matchCount.value} match dari Lichess...`;
+
+          const url = `https://lichess.org/api/games/user/${encodeURIComponent(user)}?max=${matchCount.value}&rated=true&clocks=true&evals=false`;
+          const resp = await fetch(url);
+          if (!resp.ok) throw new Error('Username tidak ditemukan atau Lichess sedang sibuk.');
+          const rawPgn = await resp.text();
+          pgnTexts = splitPgns(rawPgn);
+          if (!pgnTexts.length) throw new Error('Tidak ada match rated yang ditemukan untuk akun ini.');
+        } else {
+          const raw = pgnInput.value.trim();
+          if (!raw) throw new Error('Tempel PGN pertandingan terlebih dahulu.');
+          focusName = targetPlayer.value.trim();
+          pgnTexts = splitPgns(raw);
+        }
+
+        const depth = Number(depthSelect.value);
+        const minPly = Number(skipOpening.value);
+
+        const parsedGames = [];
+        for (const pgn of pgnTexts) {
+          const c = new Chess();
+          try {
+            c.loadPgn(pgn);
+            const headers = c.getHeaders();
+            if (headers.Variant && headers.Variant !== 'Standard') continue;
+            const moves = c.history({ verbose: true });
+            if (moves.length >= 12) {
+              parsedGames.push({ headers, moves });
+            }
+          } catch (_) {}
+        }
+
+        if (!parsedGames.length) {
+          throw new Error('Tidak ada PGN valid (minimal 6 langkah penuh per match).');
+        }
+
+        progressText.textContent = 'Memuat Stockfish engine...';
+        activeWorker = await createEngine();
+        stopBtn.style.display = 'block';
+
+        const gameResults = [];
+
+        for (let gIdx = 0; gIdx < parsedGames.length; gIdx++) {
+          if (stopRequested) break;
+
+          const { headers, moves } = parsedGames[gIdx];
+          const whiteName = headers.White || 'Putih';
+          const blackName = headers.Black || 'Hitam';
+
+          let targetColor = null;
+          if (focusName) {
+            if (whiteName.toLowerCase() === focusName.toLowerCase()) targetColor = 'w';
+            else if (blackName.toLowerCase() === focusName.toLowerCase()) targetColor = 'b';
+          }
+
+          const evals = new Array(moves.length + 1);
+
+          // Hanya evaluasi posisi yang relevan (setelah minPly) agar cepat di HP
+          for (let i = minPly; i < moves.length; i++) {
+            if (stopRequested) break;
+            const pct = Math.round(((gIdx + (i - minPly) / Math.max(1, moves.length - minPly)) / parsedGames.length) * 100);
+            progressFill.style.width = pct + '%';
+            progressText.textContent = `Match ${gIdx + 1}/${parsedGames.length} · Langkah ${i + 1}/${moves.length}`;
+
+            if (!evals[i]) evals[i] = await analyzeFen(activeWorker, moves[i].before, depth);
+            if (!evals[i + 1]) {
+              const fc = new Chess(moves[i].after);
+              if (fc.isCheckmate()) evals[i + 1] = { bestCp: -1000, topMoves: [] };
+              else if (fc.isDraw()) evals[i + 1] = { bestCp: 0, topMoves: [] };
+              else evals[i + 1] = await analyzeFen(activeWorker, moves[i].after, depth);
+            }
+          }
+
+          const targetMoves = [];
+          for (let i = minPly; i < moves.length; i++) {
+            if (!evals[i] || !evals[i + 1]) continue;
+            const m = moves[i];
+            if (targetColor && m.color !== targetColor) continue;
+
+            const uci = m.from + m.to + (m.promotion || '');
+            const bestCp = evals[i].bestCp;
+            const playedCp = -evals[i + 1].bestCp;
+            const rankIdx = evals[i].topMoves.indexOf(uci);
+            const rank = rankIdx >= 0 ? rankIdx + 1 : 99;
+            const cpLoss = rank === 1 ? 0 : Math.max(0, bestCp - playedCp);
+            const accuracy = rank === 1 ? 100 : calcAccuracy(cpToWinPct(bestCp), cpToWinPct(playedCp));
+
+            targetMoves.push({ cpLoss, accuracy, rank });
+          }
+
+          gameResults.push({
+            white: whiteName,
+            black: blackName,
+            targetMoves
+          });
+
+          renderResults(gameResults, focusName || `${whiteName} / ${blackName}`);
+        }
+
+        progressFill.style.width = '100%';
+        progressText.textContent = stopRequested ? 'Analisis dihentikan oleh pengguna.' : 'Analisis selesai!';
+      } catch (err) {
+        showError(err.message || 'Terjadi kesalahan.');
+      } finally {
+        if (activeWorker) {
+          activeWorker.terminate();
+          activeWorker = null;
+        }
+        stopBtn.style.display = 'none';
+        analyzeBtn.disabled = false;
+      }
+    };
+  </script>
+</body>
+</html>
