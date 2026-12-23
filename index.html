@@ -145,11 +145,28 @@
     .badge-med { background: rgba(234,179,8,0.18); color: var(--yellow); }
     .badge-high { background: rgba(249,115,22,0.18); color: var(--orange); }
     .badge-crit { background: rgba(239,68,68,0.18); color: var(--red); }
+    .elo-banner {
+      background: linear-gradient(135deg, rgba(56,189,248,0.14), rgba(15,23,42,0.9));
+      border: 1px solid rgba(56,189,248,0.35);
+      border-radius: 10px;
+      padding: 12px;
+      margin-top: 12px;
+    }
+    .elo-main {
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: var(--accent);
+    }
+    .elo-sub {
+      font-size: 0.82rem;
+      color: var(--text);
+      margin-top: 2px;
+    }
     .stats-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
       gap: 8px;
-      margin-top: 12px;
+      margin-top: 10px;
     }
     .stat-box {
       background: #0b1220;
@@ -158,7 +175,7 @@
       padding: 10px;
     }
     .stat-label { font-size: 0.74rem; color: var(--muted); }
-    .stat-val { font-size: 1.15rem; font-weight: 700; margin-top: 2px; }
+    .stat-val { font-size: 1.12rem; font-weight: 700; margin-top: 2px; }
     .game-item {
       background: #0b1220;
       border: 1px solid var(--border);
@@ -188,7 +205,7 @@
 <body>
   <div class="container">
     <h1>Detektor Engine Catur</h1>
-    <p class="subtitle">Support Username & Link Match (Chess.com / Lichess) + Multi-PGN.</p>
+    <p class="subtitle">Cek indikasi engine & perkiraan Elo performa (Chess.com / Lichess).</p>
 
     <div class="card">
       <div class="tabs">
@@ -318,6 +335,8 @@
     const SAMPLE_PGN = `[Event "Contoh Game"]
 [White "Player_A"]
 [Black "Player_B"]
+[WhiteElo "1450"]
+[BlackElo "1460"]
 
 1. e4 1... e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 8. c3 O-O 9. h3 Na5 10. Bc2 c5 11. d4 Qc7 12. Nbd2 cxd4 13. cxd4 Nc6 14. Nb3 a5`;
 
@@ -356,7 +375,6 @@
       errorBox.style.display = 'none';
     }
 
-    // Fetch langsung, jika terblokir CORS otomatis pakai proxy fallback
     async function fetchTextSmart(url) {
       try {
         const res = await fetch(url);
@@ -402,7 +420,6 @@
       return parts.length ? parts : [normalized];
     }
 
-    // Ambil match dari Username Chess.com
     async function fetchChessComUserPgns(username, limit) {
       const clean = username.trim().toLowerCase();
       const archUrl = `https://api.chess.com/pub/player/${encodeURIComponent(clean)}/games/archives`;
@@ -426,7 +443,6 @@
       return collected;
     }
 
-    // Ambil match dari Username Lichess
     async function fetchLichessUserPgns(username, limit) {
       const url = `https://lichess.org/api/games/user/${encodeURIComponent(username.trim())}?max=${limit}&rated=true&clocks=true&evals=false`;
       const rawPgn = await fetchTextSmart(url);
@@ -435,11 +451,9 @@
       return pgns;
     }
 
-    // Ambil 1 match dari Link (Chess.com atau Lichess)
     async function fetchPgnFromUrl(rawUrl) {
       const url = rawUrl.trim();
 
-      // 1. Link Lichess: https://lichess.org/AbCdEfGh atau /AbCdEfGh/black
       const lichessMatch = url.match(/lichess\.org\/([a-zA-Z0-9]{8})(?:[a-zA-Z0-9]{4})?(?:\/|\?|#|$)/i);
       if (lichessMatch) {
         const gameId = lichessMatch[1];
@@ -449,7 +463,6 @@
         return await fetchTextSmart(`https://lichess.org/game/export/${gameId}?clocks=true&evals=false`);
       }
 
-      // 2. Link Chess.com: /analysis/game/live/190469946828/review... atau /game/live/123... atau /game/daily/123...
       const chessComMatch = url.match(/chess\.com\/(?:analysis\/game\/|game\/|live\/game\/|daily\/game\/)?(live|daily)?\/?(?:game\/)?(\d{6,})/i);
       if (chessComMatch) {
         const gType = (chessComMatch[1] || 'live').toLowerCase();
@@ -459,7 +472,6 @@
         try {
           cb = await fetchJsonSmart(`https://www.chess.com/callback/${gType}/game/${gameId}`);
         } catch (err) {
-          // Coba tipe sebaliknya bila user pakai /game/123456 tanpa live/daily
           if (!chessComMatch[1]) {
             cb = await fetchJsonSmart(`https://www.chess.com/callback/daily/game/${gameId}`);
           } else {
@@ -471,7 +483,6 @@
         const whiteName = headers.White || cb.players?.bottom?.username || 'Putih';
         const blackName = headers.Black || cb.players?.top?.username || 'Hitam';
 
-        // Prioritas A: ambil PGN resmi lengkap dari arsip bulanan PubAPI Chess.com
         if (headers.Date && (headers.White || cb.players?.bottom?.username)) {
           const dParts = String(headers.Date).split('.');
           if (dParts.length >= 2) {
@@ -486,7 +497,6 @@
           }
         }
 
-        // Prioritas B: decode moveList (TCN) langsung jadi PGN
         const moveList = cb.game?.moveList;
         if (!moveList) throw new Error(`Gagal mengambil langkah untuk game Chess.com #${gameId}.`);
 
@@ -502,6 +512,8 @@
           `[White "${whiteName}"]`,
           `[Black "${blackName}"]`
         ];
+        if (headers.WhiteElo) headerLines.push(`[WhiteElo "${headers.WhiteElo}"]`);
+        if (headers.BlackElo) headerLines.push(`[BlackElo "${headers.BlackElo}"]`);
         if (headers.Date) headerLines.push(`[Date "${headers.Date}"]`);
         return headerLines.join('\n') + '\n\n' + c.pgn();
       }
@@ -523,6 +535,37 @@
       const loss = Math.max(0, winBefore - winAfter);
       const acc = 103.1668 * Math.exp(-0.04354 * loss) - 3.1669;
       return Math.max(0, Math.min(100, acc));
+    }
+
+    // Estimasi Elo Performa & Level Bot/Engine dari ACPL + Top-1 Engine Match
+    function estimateEloAndBot(acpl, top1Pct) {
+      let elo = Math.round(3100 * Math.exp(-0.0115 * acpl));
+
+      // Penyesuaian untuk permainan berpresisi mesin
+      if (acpl <= 7 && top1Pct >= 75) {
+        elo = Math.max(elo, 3250);
+      } else if (acpl <= 13 && top1Pct >= 62) {
+        elo = Math.max(elo, 2900);
+      } else if (top1Pct >= 68 && acpl <= 18) {
+        elo = Math.min(3300, elo + 150);
+      }
+
+      elo = Math.max(400, Math.min(3500, elo));
+
+      let tier;
+      if (elo >= 3150) tier = 'Engine Penuh (Stockfish / Leela ~3200–3600)';
+      else if (elo >= 2800) tier = 'Engine Kuat (Bot / Stockfish Lvl 7–8 ~2800–3100)';
+      else if (elo >= 2450) tier = 'Setara Grandmaster / Bot Kuat (~2450–2800)';
+      else if (elo >= 2100) tier = 'Setara Master / Bot Menengah-Tinggi (~2100–2450)';
+      else if (elo >= 1700) tier = 'Setara Pemain Klub / Bot Menengah (~1700–2100)';
+      else if (elo >= 1250) tier = 'Setara Menengah / Bot Kasual (~1250–1700)';
+      else tier = 'Setara Pemula (< 1250)';
+
+      return {
+        elo,
+        eloDisplay: elo >= 3250 ? '~3250+' : `~${elo}`,
+        tier
+      };
     }
 
     async function createEngine() {
@@ -589,12 +632,12 @@
       });
     }
 
-    function getVerdict(totalPostMoves, acpl, top1Pct, accPct, matchAnalyzed) {
+    function getVerdict(totalPostMoves, acpl, top1Pct, accPct, matchAnalyzed, eloGap) {
       if (totalPostMoves < 30) {
         return {
           label: `Sampel Terlalu Sedikit (${totalPostMoves} langkah)`,
           cls: 'badge-med',
-          detail: 'Untuk 1 game tidak bisa memvonis. Gunakan tab Username (10–15 match) agar akurat.'
+          detail: 'Dari 1 game tidak bisa memvonis. Gunakan tab Username (10–15 match) agar akurat.'
         };
       }
 
@@ -610,6 +653,12 @@
       if (accPct >= 95) risk += 18;
       else if (accPct >= 91) risk += 8;
 
+      if (totalPostMoves >= 50 && eloGap !== null) {
+        if (eloGap >= 900) risk += 18;
+        else if (eloGap >= 600) risk += 10;
+      }
+      risk = Math.min(99, risk);
+
       if (matchAnalyzed >= 5 && risk >= 75) {
         return { label: `Sangat Mencurigakan (${risk}%)`, cls: 'badge-crit', detail: 'Konsistensi sangat mirip mesin di banyak langkah.' };
       }
@@ -617,7 +666,7 @@
         return { label: `Indikasi Tinggi (${risk}%)`, cls: 'badge-high', detail: 'Akurasi & kecocokan engine jauh di atas rata-rata manusia.' };
       }
       if (risk >= 30) {
-        return { label: `Indikasi Sedang (${risk}%)`, cls: 'badge-med', detail: 'Perlu cek lebih banyak match & bandingkan dengan rating pemain.' };
+        return { label: `Indikasi Sedang (${risk}%)`, cls: 'badge-med', detail: 'Perlu cek lebih banyak match & bandingkan dengan rating akun.' };
       }
       return { label: `Wajar / Manusiawi (${risk}%)`, cls: 'badge-low', detail: 'Pola kesalahan masih dalam batas wajar pemain manusia.' };
     }
@@ -625,23 +674,39 @@
     function summarizeMoves(arr) {
       if (!arr.length) return null;
       const avg = fn => arr.reduce((a, b) => a + fn(b), 0) / arr.length;
-      return {
-        count: arr.length,
-        acpl: avg(r => r.cpLoss),
-        acc: avg(r => r.accuracy),
-        top1: avg(r => r.rank === 1 ? 100 : 0)
-      };
+      const acpl = avg(r => r.cpLoss);
+      const acc = avg(r => r.accuracy);
+      const top1 = avg(r => r.rank === 1 ? 100 : 0);
+      const est = estimateEloAndBot(acpl, top1);
+      return { count: arr.length, acpl, acc, top1, est };
     }
 
     function renderResults(gameResults, targetName) {
       if (!gameResults.length) return;
 
       const allTargetMoves = [];
-      for (const g of gameResults) allTargetMoves.push(...g.targetMoves);
+      const actualElos = [];
+      for (const g of gameResults) {
+        allTargetMoves.push(...g.targetMoves);
+        if (g.targetActualElo) actualElos.push(g.targetActualElo);
+      }
 
       const agg = summarizeMoves(allTargetMoves);
       if (agg) {
-        const v = getVerdict(agg.count, agg.acpl, agg.top1, agg.acc, gameResults.length);
+        const avgActualElo = actualElos.length
+          ? Math.round(actualElos.reduce((a, b) => a + b, 0) / actualElos.length)
+          : null;
+        const eloGap = avgActualElo !== null ? agg.est.elo - avgActualElo : null;
+
+        const v = getVerdict(agg.count, agg.acpl, agg.top1, agg.acc, gameResults.length, eloGap);
+
+        let eloCompareHtml = 'Elo Akun: tidak ada data rating di PGN';
+        if (avgActualElo !== null) {
+          const sign = eloGap >= 0 ? '+' : '';
+          const gapColor = eloGap >= 600 ? 'var(--red)' : eloGap >= 300 ? 'var(--yellow)' : 'var(--green)';
+          eloCompareHtml = `Elo Akun: <b>${avgActualElo}</b> · Selisih performa: <b style="color:${gapColor};">${sign}${eloGap} Elo</b>`;
+        }
+
         summaryCard.innerHTML = `
           <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap;">
             <div>
@@ -650,6 +715,14 @@
             </div>
             <span class="badge ${v.cls}">${v.label}</span>
           </div>
+
+          <div class="elo-banner">
+            <div style="font-size:0.75rem; color:var(--muted); font-weight:600;">PERKIRAAN ELO PERFORMA / LEVEL ENGINE</div>
+            <div class="elo-main">${agg.est.eloDisplay} Elo</div>
+            <div class="elo-sub"><b>${esc(agg.est.tier)}</b></div>
+            <div style="font-size:0.78rem; color:var(--muted); margin-top:4px;">${eloCompareHtml}</div>
+          </div>
+
           <div class="stats-grid">
             <div class="stat-box">
               <div class="stat-label">Rata-rata Akurasi</div>
@@ -676,12 +749,14 @@
         if (g.splitColors) {
           const sw = summarizeMoves(g.whiteMoves);
           const sb = summarizeMoves(g.blackMoves);
+          const wEloTag = g.whiteElo ? ` (${g.whiteElo})` : '';
+          const bEloTag = g.blackElo ? ` (${g.blackElo})` : '';
           return `
             <div class="game-item">
-              <div class="game-top"><strong>#${idx + 1}: ${esc(g.white)} vs ${esc(g.black)}</strong></div>
+              <div class="game-top"><strong>#${idx + 1}: ${esc(g.white)}${wEloTag} vs ${esc(g.black)}${bEloTag}</strong></div>
               <div style="color:var(--muted); font-size:0.8rem; margin-top:4px;">
-                Putih (${esc(g.white)}): ${sw ? `Akurasi <b>${sw.acc.toFixed(1)}%</b> · ACPL <b>${sw.acpl.toFixed(1)}</b> · Top-1 <b>${sw.top1.toFixed(0)}%</b>` : 'Terlalu pendek'}<br/>
-                Hitam (${esc(g.black)}): ${sb ? `Akurasi <b>${sb.acc.toFixed(1)}%</b> · ACPL <b>${sb.acpl.toFixed(1)}</b> · Top-1 <b>${sb.top1.toFixed(0)}%</b>` : 'Terlalu pendek'}
+                Putih: ${sw ? `Est. <b>${sw.est.eloDisplay} Elo</b> · Akurasi <b>${sw.acc.toFixed(1)}%</b> · ACPL <b>${sw.acpl.toFixed(1)}</b> · Top-1 <b>${sw.top1.toFixed(0)}%</b>` : 'Terlalu pendek'}<br/>
+                Hitam: ${sb ? `Est. <b>${sb.est.eloDisplay} Elo</b> · Akurasi <b>${sb.acc.toFixed(1)}%</b> · ACPL <b>${sb.acpl.toFixed(1)}</b> · Top-1 <b>${sb.top1.toFixed(0)}%</b>` : 'Terlalu pendek'}
               </div>
             </div>
           `;
@@ -697,7 +772,7 @@
               ${badge}
             </div>
             <div style="color:var(--muted); font-size:0.8rem;">
-              ${s ? `Akurasi: <b>${s.acc.toFixed(1)}%</b> · ACPL: <b>${s.acpl.toFixed(1)}</b> · Top-1: <b>${s.top1.toFixed(0)}%</b> (${s.count} langkah)` : 'Tidak cukup langkah pasca-pembukaan'}
+              ${s ? `Est. <b>${s.est.eloDisplay} Elo</b> · Akurasi: <b>${s.acc.toFixed(1)}%</b> · ACPL: <b>${s.acpl.toFixed(1)}</b> · Top-1: <b>${s.top1.toFixed(0)}%</b> (${s.count} langkah)` : 'Tidak cukup langkah pasca-pembukaan'}
             </div>
           </div>
         `;
@@ -746,7 +821,6 @@
           if (!raw) throw new Error('Tempel PGN atau link match terlebih dahulu.');
           focusName = targetPlayer.value.trim();
 
-          // Auto-deteksi jika user menempel link URL di kotak PGN
           if (/^https?:\/\/\S+$/m.test(raw) && !raw.includes('1.')) {
             const lines = raw.split(/\n+/).map(s => s.trim()).filter(Boolean);
             for (let i = 0; i < lines.length; i++) {
@@ -791,11 +865,19 @@
           const { headers, moves } = parsedGames[gIdx];
           const whiteName = headers.White || 'Putih';
           const blackName = headers.Black || 'Hitam';
+          const whiteElo = Number(headers.WhiteElo) || null;
+          const blackElo = Number(headers.BlackElo) || null;
 
           let targetColor = null;
+          let targetActualElo = null;
           if (focusName) {
-            if (whiteName.toLowerCase() === focusName.toLowerCase()) targetColor = 'w';
-            else if (blackName.toLowerCase() === focusName.toLowerCase()) targetColor = 'b';
+            if (whiteName.toLowerCase() === focusName.toLowerCase()) {
+              targetColor = 'w';
+              targetActualElo = whiteElo;
+            } else if (blackName.toLowerCase() === focusName.toLowerCase()) {
+              targetColor = 'b';
+              targetActualElo = blackElo;
+            }
           }
 
           const evals = new Array(moves.length + 1);
@@ -840,6 +922,9 @@
           gameResults.push({
             white: whiteName,
             black: blackName,
+            whiteElo,
+            blackElo,
+            targetActualElo,
             splitColors: !targetColor,
             whiteMoves,
             blackMoves,
